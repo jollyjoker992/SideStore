@@ -86,13 +86,23 @@ final class PairingFileManager: NSObject {
     }
 
     nonisolated func fetchPairingFile(preferred: PairingProtocol? = nil) -> String? {
-        guard !UserDefaults.standard.isPairingReset else { return nil }
+        // HKA: isPairingReset defaults to true on a fresh install, which hid a file placed in Documents from
+        // outside (iloader "Place"). A reset deletes the files, so honour the flag only once a protocol is known.
+        let isFreshInstall = preferredProtocol == nil && persistedActiveProtocol == nil
+        guard !UserDefaults.standard.isPairingReset || isFreshInstall else { return nil }
         let targetPreferred = preferred ?? preferredProtocol
         if let targetPreferred, let contents = fetchPairingFile(for: targetPreferred) {
             return contents
         }
         if let persisted = persistedActiveProtocol {
             return fetchPairingFile(for: persisted)
+        }
+        // HKA: a fresh install has neither a preferred nor a persisted protocol, so a pairing file placed in
+        // Documents from outside (iloader "Place") was never loaded. Use whichever file is there.
+        for mode in [PairingProtocol.rppairing, .lockdown] {
+            if let contents = fetchPairingFile(for: mode) {
+                return contents
+            }
         }
         return nil
     }
